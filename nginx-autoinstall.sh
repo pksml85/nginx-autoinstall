@@ -1,11 +1,22 @@
 #!/bin/bash
 # shellcheck disable=SC1090,SC2086,SC2034,SC1091,SC2027,SC2206,SC2002
 
+# December 7, 2026
+# Added OpenResty socket_cloexec patch - required for ngx.pipe (to run non-blocking system commands from Lua)
+# https://claude.ai/chat/2e842d2f-6727-49dc-b9f1-dea78f4898e5
+# URL...............:
+# Direct URL........:
+
 # November 20, 2026
 # Derived from......:                https://github.com/MaximeMichaud/nginx-autoinstall/tree/959d570777f82c13b83515c1160bbc879d575a98
 # Derived direct URL: https://raw.githubusercontent.com/MaximeMichaud/nginx-autoinstall/959d570777f82c13b83515c1160bbc879d575a98/nginx-autoinstall.sh
-# URL...............:
-# Direct URL........:
+# URL...............:                      https://github.com/pksml85/nginx-autoinstall/tree/3ec5267a15d49afc7fa847da81170920c35a792c
+# Direct URL........:       https://raw.githubusercontent.com/pksml85/nginx-autoinstall/3ec5267a15d49afc7fa847da81170920c35a792c/nginx-autoinstall.sh
+
+
+# Fixed failed build: https://claude.ai/chat/290a155a-55e1-46aa-9af4-9024f420539d
+# Info..............: https://claude.ai/chat/8f483a34-2a5e-499a-bd66-1e5bd109d678
+# Need for upgrade..: https://claude.ai/chat/367b7a3b-eea3-4bd6-b2d1-d0e274e07f5c
 
 if [[ $EUID -ne 0 ]]; then
 	echo -e "Sorry, you need to run this as root"
@@ -298,8 +309,8 @@ case $OPTION in
 
 		if [[ $GEOIP = 'y' ]]; then
 			# - Ask for a Maxmind user id and license key if headless=n
-				read -rp "       Enter your Maxmind account id: " -e GEOIP2_ACCOUNT_ID
-				read -rp "       Enter your Maxmind license key: " -e GEOIP2_LICENSE_KEY
+                                read -rp "       Enter your Maxmind account id: " -e GEOIP2_ACCOUNT_ID
+                                read -rp "       Enter your Maxmind license key: " -e GEOIP2_LICENSE_KEY
 		fi
 
 		if true; then
@@ -938,6 +949,25 @@ case $OPTION in
 		wget https://raw.githubusercontent.com/pksml85/nginx-autoinstall/refs/heads/master/patches/nginx_zlib-ng.patch -O nginx_zlib-ng.patch
 		patch -p1 <nginx_zlib-ng.patch
 	fi
+
+####### My addition
+
+	# https://claude.ai/chat/2e842d2f-6727-49dc-b9f1-dea78f4898e5
+
+	# OpenResty socket_cloexec patch - required for ngx.pipe (lua-nginx-module checks for it at configure time)
+	if [[ $LUA == 'y' ]]; then
+		cd /usr/local/src/nginx/nginx-${NGINX_VER} || { echo "ERROR: nginx source not found"; exit 1; }
+		SOCKET_CLOEXEC_URL=${SOCKET_CLOEXEC_URL:-"https://raw.githubusercontent.com/openresty/openresty/master/patches/nginx/${NGINX_VER}/nginx-${NGINX_VER}-socket_cloexec.patch"}
+		wget "$SOCKET_CLOEXEC_URL" -O socket_cloexec.patch || { echo "ERROR: could not download socket_cloexec patch for nginx $NGINX_VER - existing nginx left untouched"; exit 1; }
+		if patch -p1 --dry-run --batch <socket_cloexec.patch >/dev/null 2>&1; then
+			patch -p1 <socket_cloexec.patch
+		else
+			echo "ERROR: socket_cloexec patch does not apply to nginx $NGINX_VER - existing nginx left untouched"
+			exit 1
+		fi
+	fi
+
+####### END My additions
 
 ####### My addition: switch to nginx's native HTTP3 module. Cloudflare's is outdated.
 
